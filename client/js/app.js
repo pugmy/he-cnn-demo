@@ -266,7 +266,9 @@ async function predict() {
     if (current === 'send') setStep('compute', null)
     showError(err)
     if (err.code === 'INVALID_KEYS') {
-      // 파라미터가 바뀌었을 수 있음: 설정부터 다시 받고 키 재생성
+      // 파라미터가 바뀌었을 수 있음: 설정부터 다시 받고 키 재생성.
+      // boot()는 기다리지 않으므로 그 전에 막아 두어야 설정을 다시 받는 동안 버튼이 눌리지 않는다.
+      state.ready = false
       boot()
     }
   } finally {
