@@ -9,6 +9,8 @@ const $ = (id) => document.getElementById(id)
 const state = {
   params: null,
   sessionId: null,
+  keys: null, // { relinKeys, galoisKeys } 처음 만든 평가키. 세션 만료 시 그대로 다시 올린다
+  keygenMs: null,
   keyBytes: 0,
   ready: false,
   busy: false
@@ -141,15 +143,19 @@ async function loadParams() {
   renderBars(null, null)
 }
 
-async function setupSession() {
-  state.ready = false
-  updatePredictButton()
-
+// 키를 새로 만든다. 비밀키가 바뀌므로 INVALID_KEYS처럼 파라미터가 달라졌을 때만 부른다.
+async function makeKeys() {
   setStatus('loading', '키 만드는 중…')
-  const { value: keys, ms: keygenMs } = await timed(() => createKeys(state.params))
-
+  const { value: keys, ms } = await timed(() => createKeys(state.params))
+  state.keys = keys
+  state.keygenMs = ms
   state.keyBytes = keys.relinKeys.length + keys.galoisKeys.length
-  setStatus('loading', `키 업로드 중… (${fmtBytes(state.keyBytes)})`)
+}
+
+// 이미 만든 키(state.keys)를 서버에 올리고 세션을 연다. 세션이 만료됐을 때는 이것만 다시 부른다.
+async function uploadKeys(label = '키 업로드 중…') {
+  const { keys } = state
+  setStatus('loading', `${label} (${fmtBytes(state.keyBytes)})`)
   const t1 = now()
   const session = await openSession(keys.relinKeys, keys.galoisKeys)
   const uploadMs = now() - t1
@@ -158,11 +164,17 @@ async function setupSession() {
   $('c-keys').textContent = fmtBytes(state.keyBytes)
   $('c-loadkeys').textContent = fmtMs(session.timingMs?.loadKeys)
   $('cost-detail').textContent =
-    `키 생성 ${fmtMs(keygenMs)} · 키 업로드 ${fmtMs(uploadMs)} · ` +
+    `키 생성 ${fmtMs(state.keygenMs)} · 키 업로드 ${fmtMs(uploadMs)} · ` +
     `relin ${fmtBytes(keys.relinKeys.length)} + Galois ${fmtBytes(keys.galoisKeys.length)}`
-
-  state.ready = true
   setStatus('ready', '준비됨 · 비밀키는 이 브라우저에만 있어요')
+}
+
+async function setupSession() {
+  state.ready = false
+  updatePredictButton()
+  await makeKeys()
+  await uploadKeys()
+  state.ready = true
   updatePredictButton()
 }
 
@@ -182,9 +194,10 @@ async function inferWithRecovery(ciphertext) {
   try {
     return await infer(state.sessionId, ciphertext)
   } catch (err) {
-    // 세션 만료: 키를 다시 올리고 한 번만 재시도
+    // 세션 만료: 같은 키를 다시 올리고 한 번만 재시도.
+    // 키를 새로 만들면 이 암호문(옛 비밀키로 암호화)을 새 비밀키로 풀게 되므로 절대 새로 만들지 않는다.
     if (err.code === 'SESSION_NOT_FOUND') {
-      await setupSession()
+      await uploadKeys('세션이 만료돼 키 다시 올리는 중…')
       return infer(state.sessionId, ciphertext)
     }
     throw err
