@@ -1,4 +1,4 @@
-// public/js/api.js
+// client/js/api.js
 const USE_MOCK = true // 서버가 준비되면 false로 바꾸기
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
