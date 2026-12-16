@@ -17,9 +17,34 @@ async function call(method, path, body) {
     body: body ? JSON.stringify(body) : undefined
   })
   if (res.status === 204) return null
-  const data = await res.json()
-  if (!res.ok) throw Object.assign(new Error(data.error.message), { code: data.error.code })
+  // 413이나 프록시의 HTML 에러 페이지처럼 JSON이 아닌 응답도 올 수 있어서 먼저 글자로 읽는다
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = null }
+  if (!res.ok) {
+    const err = data && data.error
+    const message = (err && err.message) || statusMessage(res.status)
+    const code = (err && err.code) || statusCode(res.status)
+    throw Object.assign(new Error(message), { code, status: res.status })
+  }
+  if (data === null) throw Object.assign(new Error('서버 응답을 읽을 수 없어요.'), { code: 'BAD_RESPONSE', status: res.status })
   return data
+}
+
+// 서버가 { error: { code, message } }를 주지 못했을 때 상태 코드로 대신 만드는 메시지
+function statusMessage(status) {
+  if (status === 413) return '보내는 데이터가 너무 커요. 서버의 요청 크기 제한을 확인해 주세요. (413)'
+  if (status === 404) return '요청한 주소를 찾을 수 없어요. (404)'
+  if (status === 503) return '서버가 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요. (503)'
+  if (status >= 500) return `서버 오류가 났어요. (${status})`
+  return `요청이 실패했어요. (${status})`
+}
+
+function statusCode(status) {
+  if (status === 413) return 'PAYLOAD_TOO_LARGE'
+  if (status === 503) return 'MODEL_NOT_READY'
+  if (status >= 500) return 'INTERNAL'
+  return 'HTTP_' + status
 }
 
 export async function getParams() {
