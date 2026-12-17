@@ -39,9 +39,9 @@ export function normalizeLikeMnist(src) {
     for (let tx = 0; tx < tw; tx++) {
       const ax = tx * sx, bx = ax + sx, ay = ty * sy, by = ay + sy
       let sum = 0, area = 0
-      for (let yy = Math.floor(ay); yy < Math.ceil(by); yy++) {
+      for (let yy = Math.floor(ay); yy < Math.min(h, Math.ceil(by)); yy++) {
         const wy = Math.min(by, yy + 1) - Math.max(ay, yy)
-        for (let xx = Math.floor(ax); xx < Math.ceil(bx); xx++) {
+        for (let xx = Math.floor(ax); xx < Math.min(w, Math.ceil(bx)); xx++) {
           const wx = Math.min(bx, xx + 1) - Math.max(ax, xx)
           sum += src[(y0 + yy) * SIZE + (x0 + xx)] * wx * wy
           area += wx * wy
