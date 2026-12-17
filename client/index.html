@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>암호화된 채로 숫자 맞히기 · CKKS MNIST 데모</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>암호화된 채로 숫자 맞히기</h1>
+      <p class="sub">서버는 비밀키 없이 암호문만 계산해요. 결과는 이 브라우저만 풀어 볼 수 있어요.</p>
+    </div>
+    <div id="status" class="status" data-state="loading">
+      <span class="dot"></span><span id="status-text">준비 중…</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 1. 입력 -->
+    <section class="card" id="input-card">
+      <h2><span class="num">1</span> 숫자 그리기 <small>28×28 칸</small></h2>
+      <canvas id="grid" width="420" height="420" aria-label="28×28 숫자 입력 칸"></canvas>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="붓 모드">
+          <button type="button" id="mode-draw" class="on">펜</button>
+          <button type="button" id="mode-erase">지우개</button>
+        </div>
+        <button type="button" id="btn-clear" class="ghost">전부 지우기</button>
+      </div>
+      <button type="button" id="btn-predict" class="primary" disabled>암호화해서 예측하기</button>
+      <p class="hint" id="predict-hint">키를 준비하는 중이에요.</p>
+    </section>
+
+    <!-- 2. 진행 단계 -->
+    <section class="card" id="flow-card">
+      <h2><span class="num">2</span> 무슨 일이 일어나나</h2>
+      <ol class="steps" id="steps">
+        <li data-step="encrypt"><b>브라우저</b> 784개 픽셀을 4096칸에 담아 암호화<span class="t"></span></li>
+        <li data-step="send"><b>브라우저 → 서버</b> 암호문 전송<span class="t"></span></li>
+        <li data-step="compute"><b>서버</b> 암호문 그대로 W1 → x² → W2 계산<span class="t"></span></li>
+        <li data-step="decrypt"><b>브라우저</b> 비밀키로 결과 복호화<span class="t"></span></li>
+      </ol>
+      <div id="error" class="error" hidden></div>
+    </section>
+
+    <!-- 3. 결과 -->
+    <section class="card" id="result-card">
+      <h2><span class="num">3</span> 결과 <small>브라우저만 볼 수 있어요</small></h2>
+      <div class="result-top">
+        <div class="pred" id="pred">?</div>
+        <div>
+          <div class="pred-label">예측 숫자</div>
+          <div class="pred-conf" id="pred-conf">아직 예측하지 않았어요</div>
+        </div>
+      </div>
+      <div class="bars" id="bars"></div>
+    </section>
+
+    <!-- 4. 서버가 본 것 -->
+    <section class="card" id="server-card">
+      <h2><span class="num">4</span> 서버가 본 것</h2>
+      <p class="muted">서버에 도착한 건 아래 같은 무의미한 글자뿐이에요. 그림도, 예측 숫자도 서버는 모릅니다.</p>
+      <dl class="kv">
+        <dt>받은 암호문 (앞 40글자)</dt><dd><code id="seen-in">—</code></dd>
+        <dt>받은 크기</dt><dd id="seen-in-size">—</dd>
+        <dt>돌려준 암호문 (앞 40글자)</dt><dd><code id="seen-out">—</code></dd>
+        <dt>돌려준 크기</dt><dd id="seen-out-size">—</dd>
+      </dl>
+    </section>
+
+    <!-- 5. 비용 -->
+    <section class="card" id="cost-card">
+      <h2><span class="num">5</span> 비용</h2>
+      <div class="stats">
+        <div class="stat"><span class="v" id="c-keys">—</span><span class="l">키 업로드 (1번)</span></div>
+        <div class="stat"><span class="v" id="c-req">—</span><span class="l">요청 크기</span></div>
+        <div class="stat"><span class="v" id="c-res">—</span><span class="l">응답 크기</span></div>
+        <div class="stat"><span class="v" id="c-compute">—</span><span class="l">서버 계산</span></div>
+        <div class="stat"><span class="v" id="c-total">—</span><span class="l">전체 (브라우저 기준)</span></div>
+        <div class="stat"><span class="v" id="c-loadkeys">—</span><span class="l">서버 키 읽기</span></div>
+      </div>
+      <p class="muted small" id="cost-timing"></p>
+      <p class="muted small" id="cost-detail"></p>
+    </section>
+
+    <!-- 6. 설정 -->
+    <section class="card" id="params-card">
+      <h2><span class="num">6</span> 설정</h2>
+      <dl class="kv" id="params">
+        <dt>불러오는 중…</dt><dd></dd>
+      </dl>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
