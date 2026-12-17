@@ -224,14 +224,16 @@ const scale = 2 ** 35
 | MODEL\_NOT\_READY | 503 | 서버가 아직 가중치를 못 읽음 | 잠시 후 재시도 |
 | INTERNAL | 500 | 그 밖의 SEAL 예외 등 | "서버 오류" 표시 |
 
+서버가 이 JSON을 주지 못하는 경우(Express 앞단의 413, 프록시의 HTML 에러 페이지 등)도 있어서, 화면의 `call()`은 응답을 글자로 먼저 읽고 JSON이 아니거나 `error`가 없으면 HTTP 상태로 `code`와 `message`를 만들어요(413 → PAYLOAD\_TOO\_LARGE, 503 → MODEL\_NOT\_READY, 5xx → INTERNAL, 그 밖은 HTTP\_상태코드).
+
 node-seal 예외는 `[ 'std::invalid_argument', 'Galois key not present' ]`처럼 배열 모양으로 나와요. 서버는 이걸 잡아서 위 코드 중 하나로 바꾸고, 원문은 서버 로그에만 남겨요.
 
 ## Mock: 서버 없이 웹 화면 만들기
 
-C는 아래 `public/js/api.js`를 그대로 쓰고 `USE_MOCK = true`로 두면, 서버와 node-seal 없이도 화면 흐름을 전부 만들 수 있어요. 서버가 준비되면 `false`로만 바꾸면 돼요. mock도 실제와 비슷한 시간만큼 기다려서 로딩 표시를 미리 확인할 수 있어요.
+C는 아래 `client/js/api.js`를 그대로 쓰고 `USE_MOCK = true`로 두면, 서버와 node-seal 없이도 화면 흐름을 전부 만들 수 있어요. 서버가 준비되면 `false`로만 바꾸면 돼요. mock도 실제와 비슷한 시간만큼 기다려서 로딩 표시를 미리 확인할 수 있어요.
 
 ```javascript
-// public/js/api.js
+// client/js/api.js
 const USE_MOCK = true // 서버가 준비되면 false로 바꾸기
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -250,9 +252,34 @@ async function call(method, path, body) {
     body: body ? JSON.stringify(body) : undefined
   })
   if (res.status === 204) return null
-  const data = await res.json()
-  if (!res.ok) throw Object.assign(new Error(data.error.message), { code: data.error.code })
+  // 413이나 프록시의 HTML 에러 페이지처럼 JSON이 아닌 응답도 올 수 있어서 먼저 글자로 읽는다
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = null }
+  if (!res.ok) {
+    const err = data && data.error
+    const message = (err && err.message) || statusMessage(res.status)
+    const code = (err && err.code) || statusCode(res.status)
+    throw Object.assign(new Error(message), { code, status: res.status })
+  }
+  if (data === null) throw Object.assign(new Error('서버 응답을 읽을 수 없어요.'), { code: 'BAD_RESPONSE', status: res.status })
   return data
+}
+
+// 서버가 { error: { code, message } }를 주지 못했을 때 상태 코드로 대신 만드는 메시지
+function statusMessage(status) {
+  if (status === 413) return '보내는 데이터가 너무 커요. 서버의 요청 크기 제한을 확인해 주세요. (413)'
+  if (status === 404) return '요청한 주소를 찾을 수 없어요. (404)'
+  if (status === 503) return '서버가 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요. (503)'
+  if (status >= 500) return `서버 오류가 났어요. (${status})`
+  return `요청이 실패했어요. (${status})`
+}
+
+function statusCode(status) {
+  if (status === 413) return 'PAYLOAD_TOO_LARGE'
+  if (status === 503) return 'MODEL_NOT_READY'
+  if (status >= 500) return 'INTERNAL'
+  return 'HTTP_' + status
 }
 
 export async function getParams() {
@@ -275,10 +302,10 @@ export async function infer(sessionId, ciphertext) {
 }
 ```
 
-암호화·복호화는 A가 `public/js/he.js`에 `encryptImage(pixels784)`와 `decryptLogits(ciphertext)` 두 함수로 만들어 줄 거예요. 그전까지 C는 이렇게 가짜로 두면 돼요. 예시 logits는 숫자 7이 가장 큰 경우예요.
+암호화·복호화는 A가 `client/js/he.js`에 `encryptImage(pixels784)`와 `decryptLogits(ciphertext)` 두 함수로 만들어 줄 거예요. 그전까지 C는 이렇게 가짜로 두면 돼요. 예시 logits는 숫자 7이 가장 큰 경우예요.
 
 ```javascript
-// public/js/he.js (mock)
+// client/js/he.js (mock)
 export async function createKeys(params) { return { relinKeys: 'MOCK_RELIN', galoisKeys: 'MOCK_GALOIS' } }
 export async function encryptImage(pixels784) { return 'XqEQBAECAAA26wIA' + 'A'.repeat(1000) } // 가짜 base64
 export async function decryptLogits(ciphertext) {
