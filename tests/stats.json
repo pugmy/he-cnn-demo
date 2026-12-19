@@ -1,0 +1,8 @@
+{
+  "plaintextAccuracy": 0.9742000102996826,
+  "layer1_pre_square_max": 2.4975736141204834,
+  "layer1_pre_square_min": -2.1601006984710693,
+  "logits_max": 6.833112716674805,
+  "logits_min": -3.428899049758911,
+  "logits_abs_max": 6.833112716674805
+}
