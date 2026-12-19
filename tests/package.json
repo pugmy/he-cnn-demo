@@ -1,0 +1,13 @@
+{
+  "name": "he-cnn-demo-tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "암호화 추론 오차·정확도 비교 테스트 (B 담당)",
+  "scripts": {
+    "he-error": "node he_error.mjs"
+  },
+  "dependencies": {
+    "node-seal": "7.1.0"
+  }
+}
