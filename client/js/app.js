@@ -1,6 +1,5 @@
 // 화면 흐름: 설정 받기 → 키 만들기 → 키 올리기(세션) → [그리기 → 암호화 → 추론 → 복호화]
-// api.js, he.js는 docs/API.md "Mock" 절의 코드와 같다(api.js의 call()은 JSON이 아닌 에러 응답도 처리하도록 보강됨).
-// 여기서는 두 파일을 가져다 쓰기만 하고, 두 파일을 고치면 API.md도 같이 맞춘다.
+// api.js는 USE_MOCK = false로 실제 서버를, he.js는 브라우저용 node-seal(/vendor/node-seal)로 암호화·복호화한다. 둘을 고치면 API.md도 같이 맞춘다.
 import { getParams, openSession, infer } from './api.js'
 import { createKeys, encryptImage, decryptLogits } from './he.js'
 import { createGrid } from './grid.js'
