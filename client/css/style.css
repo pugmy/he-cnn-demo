@@ -132,7 +132,7 @@ button { font: inherit; cursor: pointer; border-radius: 10px; }
 .bar { display: grid; grid-template-columns: 16px 1fr 54px; align-items: center; gap: 8px; font-size: 13px; }
 .bar .lab { font-weight: 600; text-align: center; }
 .bar .track { height: 14px; background: #eef1f6; border-radius: 4px; overflow: hidden; }
-.bar .fill { height: 100%; width: 0; background: #9fb3ea; border-radius: 4px; transition: width 0.4s ease; }
+.bar .fill { display: block; height: 100%; width: 0; background: #9fb3ea; border-radius: 4px; transition: width 0.4s ease; }
 .bar.best .fill { background: var(--accent); }
 .bar .val { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
 .bar .logit { display: block; font-size: 10px; color: #98a2b3; }
