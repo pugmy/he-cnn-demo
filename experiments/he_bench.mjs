@@ -15,6 +15,7 @@ const SCALE_BITS = +arg('scale', 35)
 const IMAGES = +arg('images', 20)
 const OUT = arg('out', null)
 const LABEL = arg('label', '')
+const TEST = arg('test', 'test.json') // models/ 안의 평가 이미지 파일
 const scale = 2 ** SCALE_BITS
 const S = N / 2
 const STEPS = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,32,48,64,80,96,112,128,256,512]
@@ -28,7 +29,7 @@ const finish = (extra) => {
 }
 
 const W = JSON.parse(fs.readFileSync(path.join(here, 'models', MODEL + '.json')))
-const test = JSON.parse(fs.readFileSync(path.join(here, 'models', 'test.json')))
+const test = JSON.parse(fs.readFileSync(path.join(here, 'models', TEST)))
 const coef = W.act.coef
 const deg = coef.length - 1
 
@@ -177,12 +178,13 @@ function plainLogits(x) {
 // ---------- 실행 ----------
 const argmax = (a) => a.indexOf(Math.max(...a))
 let maxErr = 0, sumErr = 0, agree = 0, encOk = 0, plainOk = 0, totMs = 0, inB = 0, outB = 0
+const msList = [], errList = []
 try {
   for (let i = 0; i < IMAGES; i++) {
     const px = test.pixels[i], label = test.labels[i]
     const ref = plainLogits(px), r = encryptedInfer(px)
     const err = Math.max(...ref.map((v, k) => Math.abs(v - r.logits[k])))
-    maxErr = Math.max(maxErr, err); sumErr += err; totMs += r.ms; inB = r.inB64; outB = r.outB64
+    maxErr = Math.max(maxErr, err); sumErr += err; totMs += r.ms; msList.push(r.ms); errList.push(err); inB = r.inB64; outB = r.outB64
     if (argmax(ref) === argmax(r.logits)) agree++
     if (argmax(r.logits) === label) encOk++
     if (argmax(ref) === label) plainOk++
@@ -190,8 +192,11 @@ try {
   }
 } catch (e) { finish({ status: 'error', reason: String(e?.message ?? e), partial: { done: encOk } }) }
 const n = IMAGES
+const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length
+const std = (a) => { const m = mean(a); return Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / Math.max(1, a.length - 1)) }
+const warm = msList.length > 5 ? msList.slice(1) : msList // 첫 이미지는 wasm 예열이라 시간 통계에서 뺀다
 finish({
   status: 'ok', maxLogitError: maxErr, meanMaxLogitError: sumErr / n,
   predictionAgree: agree / n, plainAccuracyOnSubset: plainOk / n, encAccuracyOnSubset: encOk / n,
-  meanComputeMs: Math.round(totMs / n), inputCiphertextBytesB64: inB, outputCiphertextBytesB64: outB
+  meanComputeMs: Math.round(mean(warm)), meanComputeMsExact: mean(warm), stdComputeMs: std(warm), stdMaxLogitError: std(errList), inputCiphertextBytesB64: inB, outputCiphertextBytesB64: outB
 })
