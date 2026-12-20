@@ -1,5 +1,5 @@
 // client/js/api.js
-const USE_MOCK = true // 서버가 준비되면 false로 바꾸기
+const USE_MOCK = false // docs/API.md의 mock 스위치. 서버와 연결됨
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const MOCK_PARAMS = {
