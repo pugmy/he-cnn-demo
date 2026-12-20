@@ -8,6 +8,7 @@ const $ = (id) => document.getElementById(id)
 
 const state = {
   params: null,
+  weights: null, // 평문 비교용 model/weights.json
   sessionId: null,
   keys: null, // { relinKeys, galoisKeys } 처음 만든 평가키. 세션 만료 시 그대로 다시 올린다
   keygenMs: null,
@@ -122,6 +123,26 @@ function renderResult(logits) {
   renderBars(probs, logits)
 }
 
+// 같은 그림을 브라우저에서 평문으로도 계산해 암호문 결과와 비교한다 (784-128-x²-10, 입력은 0~1 그대로).
+function plainLogits(W, x) {
+  const h = W.W1.map((row, i) => { let s = W.b1[i]; for (let j = 0; j < row.length; j++) s += row[j] * x[j]; return s * s })
+  return W.W2.map((row, i) => { let s = W.b2[i]; for (let j = 0; j < row.length; j++) s += row[j] * h[j]; return s })
+}
+
+function renderPlainCompare(pixels, logits) {
+  if (!state.weights) return
+  const t0 = now()
+  const ref = plainLogits(state.weights, pixels)
+  const ms = now() - t0
+  const argmax = (a) => a.indexOf(Math.max(...a))
+  const err = Math.max(...ref.map((v, i) => Math.abs(v - logits[i])))
+  const same = argmax(ref) === argmax(logits)
+  $('plain-pred').textContent = `${state.params.output.labels[argmax(ref)]} (암호문 결과와 ${same ? '같아요' : '달라요'})`
+  $('plain-err').textContent = err.toExponential(2)
+  $('plain-ms').textContent = fmtMs(ms)
+  $('plain-cmp').hidden = false
+}
+
 function renderParams(p) {
   const rows = [
     ['모델', `${p.model.name} (${p.model.layers.join(' → ')})`],
@@ -140,6 +161,8 @@ async function loadParams() {
   setStatus('loading', '서버 설정 받는 중…')
   state.params = await getParams()
   renderParams(state.params)
+  // 평문 비교용 가중치. 못 받으면 비교만 건너뛴다.
+  fetch('/model/weights.json').then((r) => r.json()).then((w) => { state.weights = w }).catch((e) => console.warn('평문 비교 꺼짐:', e))
   renderBars(null, null)
 }
 
@@ -244,6 +267,7 @@ async function predict() {
 
     const totalMs = encMs + roundTrip + decMs // 최소 표시 대기는 빼고 실제 작업 시간만
     renderResult(logits)
+    renderPlainCompare(pixels, logits)
 
     // 서버가 본 것
     $('seen-in').textContent = ciphertext.slice(0, 40) + '…'
