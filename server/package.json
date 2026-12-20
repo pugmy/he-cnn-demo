@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node seal-test.mjs"
+    "test": "node seal-test.mjs && node api-test.mjs"
   },
   "keywords": [],
   "author": "",
