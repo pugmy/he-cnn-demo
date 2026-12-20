@@ -4,6 +4,7 @@ import json, os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, NullFormatter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 rd = lambda f: [json.loads(l) for l in open(f"{HERE}/results/{f}", encoding="utf-8")] if os.path.exists(f"{HERE}/results/{f}") else []
@@ -18,15 +19,15 @@ sci = lambda x: f"{x:.1e}"
 
 L = []
 L.append("### 실험 1: 활성화 함수별 (MNIST 테스트 전체 평문 정확도 + 암호문 추론)\n")
-L.append("| 활성화 | 맞춘 차수 → 실제 차수 | 계수 c0..c5 | 평문 정확도(10,000장) | 곱셈 깊이 | N | coeffModulus(합) | scale | 암호문 평가 장수 | 암호문 정확도 | 같은 장수 평문 정확도 | 예측 일치 | logits 최대 오차 | 이미지당 서버 계산 |")
-L.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+L.append("| 활성화 | 맞춘 차수 → 실제 차수 | 계수 c0..c5 | 평문 정확도(10,000장) | 곱셈 깊이 | N | coeffModulus(합) | scale | 암호문 평가 장수 | 암호문 정확도 | 같은 장수 평문 정확도 | 예측 일치 | logits 최대 오차 | 이미지당 서버 계산 | Galois키 | 입력 암호문 |")
+L.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 for r in exp1:
     s = stats[r["model"]]
     co = ", ".join(f"{c:.3g}" for c in s["coef"])
     if r["status"] != "ok":
-        L.append(f"| {NAME[r['model']]} | {r['fittedDegree']}→{r['activationDegree']} | {co} | {pct(s['plaintextAccuracy'])} | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | - | {r['status']}: {r.get('reason','')} | | | | |")
+        L.append(f"| {NAME[r['model']]} | {r['fittedDegree']}→{r['activationDegree']} | {co} | {pct(s['plaintextAccuracy'])} | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | - | {r['status']}: {r.get('reason','')} | | | | | | |")
         continue
-    L.append(f"| {NAME[r['model']]} | {r['fittedDegree']}→{r['activationDegree']} | {co} | {pct(s['plaintextAccuracy'])} | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | {r['images']} | {pct(r['encAccuracyOnSubset'])} | {pct(r['plainAccuracyOnSubset'])} | {pct(r['predictionAgree'])} | {sci(r['maxLogitError'])} | {r['meanComputeMs']}ms |")
+    L.append(f"| {NAME[r['model']]} | {r['fittedDegree']}→{r['activationDegree']} | {co} | {pct(s['plaintextAccuracy'])} | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | {r['images']} | {pct(r['encAccuracyOnSubset'])} | {pct(r['plainAccuracyOnSubset'])} | {pct(r['predictionAgree'])} | {sci(r['maxLogitError'])} | {r['meanComputeMs']}ms | {MB(r['galoisKeyBytesB64'])} | {MB(r['inputCiphertextBytesB64'])} |")
 L.append("\n학습 통계(활성화 입력 z1이 근사 구간 안에 있는 비율):\n")
 L.append("| 모델 | 근사 구간 | z1 범위 | 구간 안 비율 | logits 절댓값 최대 |")
 L.append("|---|---|---|---|---|")
@@ -64,7 +65,7 @@ for r in exp2:
     ax[1].scatter(r["meanComputeMs"], r["maxLogitError"], color=c, s=50)
     ax[1].annotate(f"2^{r['scaleBits']}", (r["meanComputeMs"], r["maxLogitError"]), textcoords="offset points", xytext=(5, 4), fontsize=8)
 ax[1].scatter([], [], color="tab:blue", label="N=8192"); ax[1].scatter([], [], color="tab:red", label="N=16384"); ax[1].legend()
-ax[1].set_yscale("log"); ax[1].set_xlabel("이미지당 서버 암호문 계산 시간 (ms)"); ax[1].set_ylabel("logits 최대 오차 (log)")
+ax[1].set_yscale("log"); ax[1].yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}")); ax[1].yaxis.set_minor_formatter(NullFormatter()); ax[0].margins(y=0.12); ax[1].set_xlabel("이미지당 서버 암호문 계산 시간 (ms)"); ax[1].set_ylabel("logits 최대 오차 (log)")
 ax[1].set_title("실험 2: x² 모델, N × scale별 오차 대 시간"); ax[1].grid(alpha=.3, which="both")
 plt.tight_layout(); plt.savefig(f"{HERE}/results/accuracy_vs_time.png", dpi=150)
 print("ok")
