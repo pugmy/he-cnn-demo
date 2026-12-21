@@ -123,10 +123,22 @@ function renderResult(logits) {
   renderBars(probs, logits)
 }
 
-// 같은 그림을 브라우저에서 평문으로도 계산해 암호문 결과와 비교한다 (784-128-x²-10, 입력은 0~1 그대로).
+// 같은 그림을 브라우저에서 평문으로도 계산해 암호문 결과와 비교한다 (입력은 0~1 그대로).
+// 가중치 파일에 type이 'cnn'이면 합성곱 → x² → 완전연결, 아니면 예전 784-128-x²-10이다. server/plain.js와 같은 계산이다.
 function plainLogits(W, x) {
-  const h = W.W1.map((row, i) => { let s = W.b1[i]; for (let j = 0; j < row.length; j++) s += row[j] * x[j]; return s * s })
-  return W.W2.map((row, i) => { let s = W.b2[i]; for (let j = 0; j < row.length; j++) s += row[j] * h[j]; return s })
+  let feats
+  if (W.type === 'cnn') {
+    const { k, stride: s, channels: C, outSize: O, W: cw, b } = W.conv
+    feats = []
+    for (let c = 0; c < C; c++) for (let y = 0; y < O; y++) for (let xx = 0; xx < O; xx++) {
+      let z = b[c]
+      for (let ky = 0; ky < k; ky++) for (let kx = 0; kx < k; kx++) z += cw[c][ky][kx] * x[(s * y + ky) * 28 + s * xx + kx]
+      feats.push(z * z)
+    }
+  } else {
+    feats = W.W1.map((row, i) => { let z = W.b1[i]; for (let j = 0; j < row.length; j++) z += row[j] * x[j]; return z * z })
+  }
+  return W.W2.map((row, i) => { let z = W.b2[i]; for (let j = 0; j < row.length; j++) z += row[j] * feats[j]; return z })
 }
 
 function renderPlainCompare(pixels, logits) {
@@ -161,6 +173,7 @@ async function loadParams() {
   setStatus('loading', '서버 설정 받는 중…')
   state.params = await getParams()
   renderParams(state.params)
+  $('compute-desc').textContent = state.params.model.layers.join(' → ')
   // 평문 비교용 가중치. 못 받으면 비교만 건너뛴다.
   fetch('/model/weights.json').then((r) => r.json()).then((w) => { state.weights = w }).catch((e) => console.warn('평문 비교 꺼짐:', e))
   renderBars(null, null)
