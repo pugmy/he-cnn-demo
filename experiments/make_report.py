@@ -47,19 +47,23 @@ for m in ORDER:
     L.append(f"| {NAME[m]} | " + " | ".join(cells) + " |")
 
 L.append("\n### 표 3. 실험 1: 암호문 평가 (활성화마다 대표 모델 1개, 테스트에서 고정 시드로 뽑은 무작위 1,000장)\n")
-L.append("| 활성화(대표 시드) | 곱셈 깊이 | N | coeffModulus(합) | scale | 암호문 정확도 [95% 신뢰구간] | 같은 1,000장 평문 정확도 | 예측 일치율 | logits 오차 최대(이미지별 평균 ± 표준편차) | 이미지당 서버 계산(평균 ± 표준편차) | Galois키 | 입력 암호문 |")
-L.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
+L.append("| 활성화(대표 시드) | 곱셈 깊이 | N | coeffModulus(합) | scale | 암호문 정확도 [95% 신뢰구간] | 같은 1,000장 평문 정확도 | 예측 일치율 | logits 오차 최대(이미지별 평균 ± 표준편차) | **이미지당 서버 계산(조용한 상태 200장, 평균 ± 표준편차)** | (참고) 1,000장 평가 중 측정 시간 | Galois키 | 입력 암호문 |")
+L.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 main = [r for r in exp1 if r["label"] == "exp1"]
+time_q = {}  # 조용한 상태 재측정(200장): 모델별 첫 번째 행
+for r in exp1:
+    if r["label"] == "exp1-time": time_q.setdefault(base(r), r)
+anchor = [r for r in exp1 if r["label"] == "exp1-time" and base(r) == "square"]
 for r in main:
     m = base(r)
     if r["status"] != "ok":
         L.append(f"| {NAME[m]} | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | {r['status']}: {r.get('reason','')} | | | | | | |"); continue
     n = r["images"]; lo, hi = wilson(round(r["encAccuracyOnSubset"] * n), n)
-    L.append(f"| {NAME[m]} (s{rep[m]['seed']}) | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | {pct(r['encAccuracyOnSubset'],1)} [{pct(lo,1)}, {pct(hi,1)}] | {pct(r['plainAccuracyOnSubset'],1)} | {pct(r['predictionAgree'],1)} | {sci(r['maxLogitError'])} ({sci(r['meanMaxLogitError'])} ± {sci(r['stdMaxLogitError'])}) | {r['meanComputeMsExact']:.0f} ± {r['stdComputeMs']:.0f}ms | {MB(r['galoisKeyBytesB64'])} | {MB(r['inputCiphertextBytesB64'])} |")
+    L.append(f"| {NAME[m]} (s{rep[m]['seed']}) | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | {pct(r['encAccuracyOnSubset'],1)} [{pct(lo,1)}, {pct(hi,1)}] | {pct(r['plainAccuracyOnSubset'],1)} | {pct(r['predictionAgree'],1)} | {sci(r['maxLogitError'])} ({sci(r['meanMaxLogitError'])} ± {sci(r['stdMaxLogitError'])}) | **{time_q[m]['meanComputeMsExact']:.0f} ± {time_q[m]['stdComputeMs']:.0f}ms** | {r['meanComputeMsExact']:.0f} ± {r['stdComputeMs']:.0f}ms | {MB(r['galoisKeyBytesB64'])} | {MB(r['inputCiphertextBytesB64'])} |")
 extra = [r for r in exp1 if r["label"] == "exp1-extra"]
 for r in extra:
     if r["status"] == "ok":
-        L.append(f"| (보충) {NAME[base(r)]} | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | {pct(r['encAccuracyOnSubset'],1)} ({r['images']}장) | {pct(r['plainAccuracyOnSubset'],1)} | {pct(r['predictionAgree'],1)} | {sci(r['maxLogitError'])} ({sci(r['meanMaxLogitError'])} ± {sci(r['stdMaxLogitError'])}) | {r['meanComputeMsExact']:.0f} ± {r['stdComputeMs']:.0f}ms | {MB(r['galoisKeyBytesB64'])} | {MB(r['inputCiphertextBytesB64'])} |")
+        L.append(f"| (보충) {NAME[base(r)]} | {r['multiplicativeDepth']} | {r['polyModulusDegree']} | {bits(r)} ({r['bitsTotal']}) | 2^{r['scaleBits']} | {pct(r['encAccuracyOnSubset'],1)} ({r['images']}장) | {pct(r['plainAccuracyOnSubset'],1)} | {pct(r['predictionAgree'],1)} | {sci(r['maxLogitError'])} ({sci(r['meanMaxLogitError'])} ± {sci(r['stdMaxLogitError'])}) | {r['meanComputeMsExact']:.0f} ± {r['stdComputeMs']:.0f}ms | - | {MB(r['galoisKeyBytesB64'])} | {MB(r['inputCiphertextBytesB64'])} |")
 
 L.append("\n### 표 4. 실험 2: polyModulusDegree × scale (x² 대표 모델, 200장)\n")
 L.append("| 활성화 | N | coeffModulus(합) | scale | 결과 | logits 오차 최대(이미지별 평균 ± 표준편차) | 예측 일치율 | 이미지당 서버 계산(평균 ± 표준편차) | Galois키 | relin키 | 입력 암호문 | 결과 암호문 | 키 생성 |")
@@ -78,8 +82,8 @@ fig, ax = plt.subplots(1, 3, figsize=(19, 5.6))
 for r in main:
     if r["status"] != "ok": continue
     m = base(r); s = seeds[m]
-    ax[0].errorbar(r["meanComputeMsExact"], s["mean"] * 100, xerr=r["stdComputeMs"], yerr=s["std"] * 100, fmt="o", ms=6 + r["galoisKeyBytesB64"] / 3e7, capsize=3, alpha=.85)
-    ax[0].annotate(f"{SHORT[m]}\nN={r['polyModulusDegree']}, 2^{r['scaleBits']}", (r["meanComputeMsExact"], s["mean"] * 100), textcoords="offset points", xytext=(9, 6), fontsize=8)
+    tq = time_q[m]; ax[0].errorbar(tq["meanComputeMsExact"], s["mean"] * 100, xerr=tq["stdComputeMs"], yerr=s["std"] * 100, fmt="o", ms=6 + r["galoisKeyBytesB64"] / 3e7, capsize=3, alpha=.85)
+    ax[0].annotate(f"{SHORT[m]}\nN={r['polyModulusDegree']}, 2^{r['scaleBits']}", (tq["meanComputeMsExact"], s["mean"] * 100), textcoords="offset points", xytext=(9, 6), fontsize=8)
 ax[0].set_xlabel("이미지당 서버 암호문 계산 시간 (ms, 평균 ± 표준편차)"); ax[0].set_ylabel("평문 테스트 정확도 (%, 시드 5개 평균 ± 표준편차)")
 ax[0].set_title("실험 1: 활성화 함수별 정확도 대 시간\n(점 크기 = Galois키 크기, MNIST 10,000장)"); ax[0].grid(alpha=.3); ax[0].margins(x=0.2, y=0.15)
 xs = range(len(main)); w = 0.38
