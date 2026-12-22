@@ -3,7 +3,7 @@ import express from 'express'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import pkg from './package.json' with { type: 'json' }
-import { params } from './params.js'
+import { params, modelKind } from './params.js'
 import { modelLoaded, loadKeys, loadCiphertext, infer, zstd } from './infer.js'
 
 const TTL_MS = 30 * 60 * 1000
@@ -26,7 +26,7 @@ const app = express()
 app.use(express.json({ limit: '64mb' })) // 기본 100KB로는 Galois키(약 33MB)가 413이 나요
 app.use('/vendor/node-seal', express.static(fileURLToPath(new URL('./node_modules/node-seal/dist', import.meta.url)))) // 브라우저용 node-seal(서버와 같은 버전)
 // 모델 가중치는 공개해도 되는 값이라 브라우저의 평문 비교용으로 그대로 내보내요.
-app.get('/model/weights.json', (req, res) => res.sendFile(fileURLToPath(new URL('../model/weights.json', import.meta.url))))
+app.get('/model/weights.json', (req, res) => res.sendFile(fileURLToPath(new URL(modelKind === 'mlp' ? '../model/weights.json' : '../model/weights_cnn.json', import.meta.url))))
 app.use(express.static(fileURLToPath(new URL('../client', import.meta.url))))
 
 app.get('/api/health', (req, res) => {

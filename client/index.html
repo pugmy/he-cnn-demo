@@ -39,7 +39,7 @@
       <ol class="steps" id="steps">
         <li data-step="encrypt"><b>브라우저</b> 784개 픽셀을 4096칸에 담아 암호화<span class="t"></span></li>
         <li data-step="send"><b>브라우저 → 서버</b> 암호문 전송<span class="t"></span></li>
-        <li data-step="compute"><b>서버</b> 암호문 그대로 W1 → x² → W2 계산<span class="t"></span></li>
+        <li data-step="compute"><b>서버</b> 암호문 그대로 <span id="compute-desc">모델</span> 계산<span class="t"></span></li>
         <li data-step="decrypt"><b>브라우저</b> 비밀키로 결과 복호화<span class="t"></span></li>
       </ol>
       <div id="error" class="error" hidden></div>

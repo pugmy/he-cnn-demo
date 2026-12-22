@@ -1,0 +1,38 @@
+act poly3 coef(c0..) [0.2813202070575871, 0.4999999999999999, 0.1562109765381052, 7.633310262773959e-17]
+epoch  1 loss 1.0986 test_acc 0.9142
+epoch  2 loss 0.9041 test_acc 0.9343
+epoch  3 loss 0.8477 test_acc 0.9446
+epoch  4 loss 0.8152 test_acc 0.9495
+epoch  5 loss 0.7946 test_acc 0.9526
+epoch  6 loss 0.7793 test_acc 0.9545
+epoch  7 loss 0.7678 test_acc 0.9555
+epoch  8 loss 0.7589 test_acc 0.9553
+epoch  9 loss 0.7523 test_acc 0.9561
+epoch 10 loss 0.7456 test_acc 0.9586
+epoch 11 loss 0.7403 test_acc 0.9596
+epoch 12 loss 0.7361 test_acc 0.9606
+epoch 13 loss 0.7322 test_acc 0.9591
+epoch 14 loss 0.7287 test_acc 0.9589
+epoch 15 loss 0.7269 test_acc 0.9585
+epoch 16 loss 0.7237 test_acc 0.9600
+epoch 17 loss 0.7217 test_acc 0.9615
+epoch 18 loss 0.7198 test_acc 0.9630
+epoch 19 loss 0.7166 test_acc 0.9614
+epoch 20 loss 0.7151 test_acc 0.9612
+{
+  "act": "poly3",
+  "R": 3.0,
+  "coef": [
+    0.2813202070575871,
+    0.4999999999999999,
+    0.1562109765381052,
+    7.633310262773959e-17
+  ],
+  "plaintextAccuracy": 0.9611999988555908,
+  "testImages": 10000,
+  "z1_min": -5.368299961090088,
+  "z1_max": 4.1186017990112305,
+  "z1_fraction_inside_R": 0.9990453124046326,
+  "logits_abs_max": 6.525238037109375,
+  "epochs": 20
+}

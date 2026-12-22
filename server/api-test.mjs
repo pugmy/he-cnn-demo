@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import SEAL from 'node-seal'
+import { modelKind } from './params.js'
+import { plainLogits } from './plain.js'
 
 process.env.PORT = '0' // 개발 서버(3000)와 겹치지 않게
 const { server } = await import('./index.js')
@@ -16,7 +18,9 @@ const call = async (method, path, body) => {
 const health = await call('GET', '/api/health')
 assert.equal(health.body.modelLoaded, true)
 const params = (await call('GET', '/api/params')).body
-assert.equal(params.model.plaintextAccuracy, 0.9742)
+const statsFile = modelKind === 'mlp' ? '../model/stats.json' : '../model/stats_cnn.json'
+assert.equal(params.model.plaintextAccuracy, modelKind === 'mlp' ? 0.9742 : JSON.parse(fs.readFileSync(new URL(statsFile, import.meta.url))).plaintextAccuracy)
+assert.equal(params.model.kind, modelKind)
 assert.match((await fetch(base + '/')).headers.get('content-type'), /html/) // client/index.html 서빙
 
 const seal = await SEAL()
@@ -44,11 +48,8 @@ const { sessionId } = s.body
 assert.equal((await call('POST', '/api/infer', { sessionId, ciphertext: 'AAAA' })).body.error.code, 'INVALID_CIPHERTEXT')
 
 // 암호화 추론 vs 평문 (tests/samples.json 앞 5장)
-const W = JSON.parse(fs.readFileSync(new URL('../model/weights.json', import.meta.url)))
-const plain = (x) => {
-  const h = W.W1.map((row, i) => (row.reduce((a, w, j) => a + w * x[j], W.b1[i]) ** 2))
-  return W.W2.map((row, i) => row.reduce((a, w, j) => a + w * h[j], W.b2[i]))
-}
+const W = JSON.parse(fs.readFileSync(new URL(modelKind === 'mlp' ? '../model/weights.json' : '../model/weights_cnn.json', import.meta.url)))
+const plain = (x) => plainLogits(W, x)
 const samples = JSON.parse(fs.readFileSync(new URL('../tests/samples.json', import.meta.url))).slice(0, 5)
 for (const { pixels, label } of samples) {
   const slots = Float64Array.from({ length: params.slotCount }, (_, k) => (k % 1024 < 784 ? pixels[k % 1024] : 0))
