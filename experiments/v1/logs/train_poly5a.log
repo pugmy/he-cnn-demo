@@ -1,0 +1,43 @@
+act poly5a coef(c0..) [0.15680591474418784, 0.53098537815431, 0.3090891263555068, -0.02702765960365826, -0.02251098013386034, 0.004212398143744081]
+epoch  1 loss 1.0395 test_acc 0.9285
+epoch  2 loss 0.8416 test_acc 0.9474
+epoch  3 loss 0.7884 test_acc 0.9541
+epoch  4 loss 0.7585 test_acc 0.9616
+epoch  5 loss 0.7396 test_acc 0.9632
+epoch  6 loss 0.7264 test_acc 0.9655
+epoch  7 loss 0.7158 test_acc 0.9663
+epoch  8 loss 0.7090 test_acc 0.9664
+epoch  9 loss 0.7029 test_acc 0.9667
+epoch 10 loss 0.6972 test_acc 0.9667
+epoch 11 loss 0.6925 test_acc 0.9683
+epoch 12 loss 0.6893 test_acc 0.9680
+epoch 13 loss 0.6854 test_acc 0.9697
+epoch 14 loss 0.6822 test_acc 0.9685
+epoch 15 loss 0.6807 test_acc 0.9682
+epoch 16 loss 0.6785 test_acc 0.9683
+epoch 17 loss 0.6767 test_acc 0.9714
+epoch 18 loss 0.6737 test_acc 0.9712
+epoch 19 loss 0.6723 test_acc 0.9715
+epoch 20 loss 0.6710 test_acc 0.9704
+{
+  "act": "poly5a",
+  "fitInterval": [
+    -2.5,
+    4.0
+  ],
+  "coef": [
+    0.15680591474418784,
+    0.53098537815431,
+    0.3090891263555068,
+    -0.02702765960365826,
+    -0.02251098013386034,
+    0.004212398143744081
+  ],
+  "plaintextAccuracy": 0.9703999757766724,
+  "testImages": 10000,
+  "z1_min": -3.874220848083496,
+  "z1_max": 3.3534703254699707,
+  "z1_fraction_inside_fit_interval": 0.9997882843017578,
+  "logits_abs_max": 6.148529052734375,
+  "epochs": 20
+}

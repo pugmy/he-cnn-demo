@@ -4,7 +4,7 @@ Dec 11, 2026 · @안패밀리
 
 ## 한눈에 보기
 
-브라우저가 숫자 이미지를 암호화해 보내면, 서버는 비밀키 없이 암호문 그대로 FC 784-128-x²-10 모델을 계산해 돌려주고, 브라우저만 결과(logits 10개)를 풀어 볼 수 있어요. 이 문서는 node-seal 7.1.0(Microsoft SEAL 4.7.3) 기준이고, 아래 파라미터는 실제로 Node에서 암호화 추론을 돌려 확인한 값이에요.
+브라우저가 숫자 이미지를 암호화해 보내면, 서버는 비밀키 없이 암호문 그대로 모델을 계산해 돌려주고(기본은 합성곱 → x² → 완전연결 CNN, `MODEL=mlp`로 켜면 예전 FC 784-128-x²-10), 브라우저만 결과(logits 10개)를 풀어 볼 수 있어요. 이 문서는 node-seal 7.1.0(Microsoft SEAL 4.7.3) 기준이고, 아래 파라미터는 실제로 Node에서 암호화 추론을 돌려 확인한 값이에요.
 
 | 엔드포인트 | 하는 일 | 언제 부르나 |
 | --- | --- | --- |
@@ -102,6 +102,22 @@ const scale = 2 ** 35
 
 대각선 평문은 서버가 모델을 읽을 때 미리 만들어 두면 요청마다 다시 인코딩하지 않아도 돼요. 층 1은 회전 약 25번과 평문 곱 128번이고, 측정한 추론 0.5초의 대부분이 여기서 나와요.
 
+## 모델 선택과 CNN 계산 (추가)
+
+서버는 환경변수 `MODEL`로 모델을 골라요. 기본은 `cnn`(`model/weights_cnn.json`), `MODEL=mlp`면 예전 `model/weights.json`이에요. 둘 다 곱셈 깊이 3이라 같은 파라미터(N=8192, [50,35,35,35,60], scale 2^35)를 써요. GET /api/params의 `model.kind`(`cnn` 또는 `mlp`)와 `galoisSteps`가 모델에 따라 달라지고, 입력·출력 모양은 같아요(위 규칙 그대로).
+
+CNN 가중치 파일 모양: `{ "type": "cnn", "conv": { "k", "stride", "channels", "outSize", "W": [채널][k][k], "b": [채널] }, "W2": [10][채널·outSize²], "b2": [10] }`. 완전연결의 입력 순서는 (채널, y', x')예요. 지금 데모는 필터 5×5, stride 1, 채널 8개(출력 24×24)예요.
+
+**칸 배치.** 입력은 1024칸(`y*28+x`)을 4번 복사한 4096칸이에요. 합성곱 출력 위치 (y',x')는 "그 창이 시작하는 입력 칸" `p = stride·(28y'+x')`에 놓여요. 그러면 탭 (ky,kx)는 입력을 `ky·28+kx`칸 돌려 가중치와 곱하는 것뿐이에요. 채널 4개는 4096칸의 서로 다른 1024칸 블록(채널 번호 mod 4)에 담겨 암호문 하나가 되고(어느 블록에 쓸지는 평문 가중치가 정해요, 유효하지 않은 칸의 가중치는 0), 채널이 8개면 암호문 둘이에요.
+
+**서버 계산 순서(곱셈 깊이 3).**
+
+1. 합성곱(깊이 1): baby = 입력을 1\~k−1칸 회전, 줄(ky)마다 baby와 평문을 곱해 더한 뒤 `28·ky`칸 회전(giant)해서 합쳐요. rescale 뒤 편향을 더해요.
+2. 제곱(깊이 1): 제곱 → relinearize → rescale. 암호문마다 한 번씩이에요.
+3. 완전연결(깊이 1): 16 × (4096·암호문 수) 행렬을 대각선 16개로 나눠(baby 4 × giant 4: 1\~3칸, 4·8·12칸 회전) 곱해 더하고, 마지막에 2048, 1024, …, 16칸 회전해 16칸 주기로 접어 더해요. +b2. 결과는 앞 10칸이에요.
+
+회전 칸수(`galoisSteps`)는 필터 크기 k가 정해요: `1..k-1`, `28·(1..k-1)`, `1,2,3,4,8,12,16,32,64,128,256,512,1024,2048`의 합집합이고, k=5면 이 18개예요(`server/params.js`의 `cnnGaloisSteps`). 키가 MLP(25개)보다 적어서 Galois 키가 더 작아요.
+
 ## 직렬화·인코딩·크기
 
 모든 키와 암호문은 `saveToBase64(seal.ComprModeType.zstd)`로 만든 base64 문자열을 JSON에 넣어 주고받아요. 받는 쪽은 `loadFromBase64(context, 문자열)`로 되살려요. 바이너리보다 약 33% 커지지만, 초보 팀원도 fetch와 `express.json()` 하나로 다룰 수 있어서 기본값으로 골랐어요.
@@ -147,7 +163,7 @@ const scale = 2 ** 35
   "galoisSteps": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,32,48,64,80,96,112,128,256,512],
   "input": { "length": 784, "paddedLength": 1024, "replicas": 4, "pixelRange": [0, 1] },
   "output": { "length": 10, "labels": ["0","1","2","3","4","5","6","7","8","9"] },
-  "model": { "name": "fc-784-128-sq-10", "layers": ["fc 784→128", "x^2", "fc 128→10"], "plaintextAccuracy": null }
+  "model": { "name": "fc-784-128-sq-10", "layers": ["fc 784→128", "x^2", "fc 128→10"], "plaintextAccuracy": 0.9742 }
 }
 ```
 
@@ -224,14 +240,16 @@ const scale = 2 ** 35
 | MODEL\_NOT\_READY | 503 | 서버가 아직 가중치를 못 읽음 | 잠시 후 재시도 |
 | INTERNAL | 500 | 그 밖의 SEAL 예외 등 | "서버 오류" 표시 |
 
+서버가 이 JSON을 주지 못하는 경우(Express 앞단의 413, 프록시의 HTML 에러 페이지 등)도 있어서, 화면의 `call()`은 응답을 글자로 먼저 읽고 JSON이 아니거나 `error`가 없으면 HTTP 상태로 `code`와 `message`를 만들어요(413 → PAYLOAD\_TOO\_LARGE, 503 → MODEL\_NOT\_READY, 5xx → INTERNAL, 그 밖은 HTTP\_상태코드).
+
 node-seal 예외는 `[ 'std::invalid_argument', 'Galois key not present' ]`처럼 배열 모양으로 나와요. 서버는 이걸 잡아서 위 코드 중 하나로 바꾸고, 원문은 서버 로그에만 남겨요.
 
 ## Mock: 서버 없이 웹 화면 만들기
 
-C는 아래 `public/js/api.js`를 그대로 쓰고 `USE_MOCK = true`로 두면, 서버와 node-seal 없이도 화면 흐름을 전부 만들 수 있어요. 서버가 준비되면 `false`로만 바꾸면 돼요. mock도 실제와 비슷한 시간만큼 기다려서 로딩 표시를 미리 확인할 수 있어요.
+C는 아래 `client/js/api.js`를 그대로 쓰고 `USE_MOCK = true`로 두면, 서버와 node-seal 없이도 화면 흐름을 전부 만들 수 있어요. 서버가 준비되면 `false`로만 바꾸면 돼요. mock도 실제와 비슷한 시간만큼 기다려서 로딩 표시를 미리 확인할 수 있어요.
 
 ```javascript
-// public/js/api.js
+// client/js/api.js
 const USE_MOCK = true // 서버가 준비되면 false로 바꾸기
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -250,9 +268,34 @@ async function call(method, path, body) {
     body: body ? JSON.stringify(body) : undefined
   })
   if (res.status === 204) return null
-  const data = await res.json()
-  if (!res.ok) throw Object.assign(new Error(data.error.message), { code: data.error.code })
+  // 413이나 프록시의 HTML 에러 페이지처럼 JSON이 아닌 응답도 올 수 있어서 먼저 글자로 읽는다
+  const text = await res.text()
+  let data = null
+  try { data = text ? JSON.parse(text) : null } catch { data = null }
+  if (!res.ok) {
+    const err = data && data.error
+    const message = (err && err.message) || statusMessage(res.status)
+    const code = (err && err.code) || statusCode(res.status)
+    throw Object.assign(new Error(message), { code, status: res.status })
+  }
+  if (data === null) throw Object.assign(new Error('서버 응답을 읽을 수 없어요.'), { code: 'BAD_RESPONSE', status: res.status })
   return data
+}
+
+// 서버가 { error: { code, message } }를 주지 못했을 때 상태 코드로 대신 만드는 메시지
+function statusMessage(status) {
+  if (status === 413) return '보내는 데이터가 너무 커요. 서버의 요청 크기 제한을 확인해 주세요. (413)'
+  if (status === 404) return '요청한 주소를 찾을 수 없어요. (404)'
+  if (status === 503) return '서버가 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요. (503)'
+  if (status >= 500) return `서버 오류가 났어요. (${status})`
+  return `요청이 실패했어요. (${status})`
+}
+
+function statusCode(status) {
+  if (status === 413) return 'PAYLOAD_TOO_LARGE'
+  if (status === 503) return 'MODEL_NOT_READY'
+  if (status >= 500) return 'INTERNAL'
+  return 'HTTP_' + status
 }
 
 export async function getParams() {
@@ -275,10 +318,10 @@ export async function infer(sessionId, ciphertext) {
 }
 ```
 
-암호화·복호화는 A가 `public/js/he.js`에 `encryptImage(pixels784)`와 `decryptLogits(ciphertext)` 두 함수로 만들어 줄 거예요. 그전까지 C는 이렇게 가짜로 두면 돼요. 예시 logits는 숫자 7이 가장 큰 경우예요.
+암호화·복호화는 A가 `client/js/he.js`에 `encryptImage(pixels784)`와 `decryptLogits(ciphertext)` 두 함수로 만들어 줄 거예요. 그전까지 C는 이렇게 가짜로 두면 돼요. 예시 logits는 숫자 7이 가장 큰 경우예요.
 
 ```javascript
-// public/js/he.js (mock)
+// client/js/he.js (mock)
 export async function createKeys(params) { return { relinKeys: 'MOCK_RELIN', galoisKeys: 'MOCK_GALOIS' } }
 export async function encryptImage(pixels784) { return 'XqEQBAECAAA26wIA' + 'A'.repeat(1000) } // 가짜 base64
 export async function decryptLogits(ciphertext) {

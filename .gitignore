@@ -4,3 +4,7 @@ __pycache__/
 *.pt
 data/
 .env
+
+experiments/.venv/
+experiments/node_modules/
+experiments/models/

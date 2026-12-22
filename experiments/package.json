@@ -1,0 +1,8 @@
+{
+  "name": "he-cnn-demo-experiments",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "활성화 함수 차수 / 곱셈 깊이 / CKKS 파라미터 탐구 실험 (세미나용)",
+  "dependencies": { "node-seal": "7.1.0" }
+}
